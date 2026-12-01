@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte'
   import { page } from '$app/state'
   import { countries } from '#lib/countries.js'
 
@@ -65,38 +66,51 @@
       }
   }
 
-  let station_name = ''
-  let station_current_contract = ''
+  let station_name = '...'
+  let station_current_contract = '...'
+  let station_sponsor = '...'
+  let contract_badge = ''
   let form_error = null
   let loading = false
 
   async function lookupStation () {
     station_name = '...'
     station_current_contract = '...'
-    if (!form.station_id.value) return station_name = ''
+    station_sponsor = '...'
+    contract_badge = ''
+    if (!form.station_id.value) return
     let id = parseInt(form.station_id.value)
     try {
-      if (isNaN(id)) return station_name = 'Numéro invalide'
+      if (isNaN(id)) {
+        station_name = 'Numéro invalide'
+        station_current_contract = station_sponsor = ''
+        return
+      }
       const data = await fetch(`https://api.openwindmap.org/v1/live/${id}?contract=true`)
       const s = await data.json()
       if (data.status === 404) {
         station_name = `!!! Station ${id} introuvable !!!`
         station_current_contract = ``
+        station_sponsor = ''
         return
       }
       station_name = s.data.meta.name
+      station_sponsor = s.data.contract?.sponsor || ''
       if (!s.data.contract?.status) return
       switch (s.data.contract.status) {
         case 'valid': {
           let expiry = new Date(s.data.contract.expiry).toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric' })
           station_current_contract = `Valide jusqu'au ${expiry}`
+          contract_badge = 'success'
           break
         }
         case 'activable':
-          station_current_contract = `Tout neuf, aucun renouvellement nécessaire`
+          station_current_contract = `Valable 364 jours à partir de la première réception d'un message`
+          contract_badge = 'primary'
           break
         case 'expired':
-          station_current_contract = '!!! Expiré !!!'
+          station_current_contract = 'Expiré'
+          contract_badge = 'danger'
           break
         default:
           station_current_contract = 'n/a'
@@ -104,6 +118,7 @@
     } catch {
       station_current_contract = ''
       station_name = ''
+      station_sponsor = ''
     }
   }
   
@@ -156,16 +171,16 @@
     
   }
   
-  lookupStation()
+  onMount(lookupStation)
 </script>
 
 <h1>Abonnement</h1>
 
-<p><strong>Ce système étant tout neuf, merci de faire un mail à contact@openwindmap.org si vous rencontrez le moindre bug.</strong></p>
+<p><strong>Merci de faire un mail à contact@openwindmap.org si vous rencontrez le moindre bug.</strong></p>
 
 <p>Ici, vous pouvez souscrire ou renouveler un abonnement de communication pour une balise météo Sigfox (WindBird, Pioupiou, MeteoWind ou Arduino)</p>
 
-<p>Pour en savoir plus sur les abonnements, vous pouvez consulter <a href="https://openwindmap.org/renouvellement-des-abonnements">info abonnements</a></p>
+<p>Pour en savoir plus sur les abonnements, vous pouvez consulter <a href="https://openwindmap.org/abo">info abonnements</a></p>
 
 <p>Le coût est de 20 € TTC pour un an. Il permet à la balise d'émettre depuis le réseau Sigfox vers OpenWindMap. La consultation et l'accès aux données restent gratuits pour tous.</p>
 
@@ -179,8 +194,8 @@
 
   <h2>Quelle balise ?</h2>
 
-  <div class="form-group">
-    <label for="station_id">{form.station_id.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="station_id">{form.station_id.label}</label>
     <input id="station_id" type="text" class="form-control" placeholder="123..." bind:value={form.station_id.value} on:keyup={lookupStation}>
   </div>
   
@@ -191,53 +206,61 @@
     </p>
     <p>
       <strong>Abonnement actuel:</strong><br>
-      {station_current_contract} &nbsp;
+      {#if contract_badge}
+        <span class="badge text-bg-{contract_badge} fs-6 text-wrap text-start">{station_current_contract}</span>
+      {:else}
+        {station_current_contract} &nbsp;
+      {/if}
+    </p>
+    <p>
+      <strong>Sponsor actuel :</strong><br>
+      {station_sponsor} &nbsp;
     </p>
   </div>
 
-  <div class="form-group">
-    <label for="sponsor">{form.sponsor.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="sponsor">{form.sponsor.label}</label>
     <input id="sponsor" type="text" class="form-control" bind:value={form.sponsor.value}>
   </div>
 
   <h2>Vos coordonnées</h2>
-  <div class="form-group">
-    <label for="last_name">{form.last_name.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="last_name">{form.last_name.label}</label>
     <input id="last_name" type="text" class="form-control" bind:value={form.last_name.value}>
   </div>
-  <div class="form-group">
-    <label for="first_name">{form.first_name.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="first_name">{form.first_name.label}</label>
     <input id="first_name" type="text" class="form-control" bind:value={form.first_name.value}>
   </div>
-  <div class="form-group">
-    <label for="email">{form.email.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="email">{form.email.label}</label>
     <input id="email" type="email" class="form-control" bind:value={form.email.value}>
   </div>
-  <div class="form-group">
-    <label for="email_confirmation">{form.email_confirmation.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="email_confirmation">{form.email_confirmation.label}</label>
     <input id="email_confirmation" type="email" class="form-control" bind:value={form.email_confirmation.value}>
   </div>
   
   <h2>Facturation</h2>
-  <div class="form-group">
-    <label for="invoice_name">{form.invoice_name.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="invoice_name">{form.invoice_name.label}</label>
     <input id="invoice_name" type="text" class="form-control" bind:value={form.invoice_name.value}>
   </div>
-  <div class="form-group">
-    <label for="invoice_street">{form.invoice_street.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="invoice_street">{form.invoice_street.label}</label>
     <input id="invoice_street" type="text" class="form-control" bind:value={form.invoice_street.value}>
   </div>
-  <div class="form-group">
-    <label for="invoice_post_code">{form.invoice_post_code.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="invoice_post_code">{form.invoice_post_code.label}</label>
     <input id="invoice_post_code" type="text" class="form-control" bind:value={form.invoice_post_code.value}>
   </div>
-  <div class="form-group">
-    <label for="invoice_city">{form.invoice_city.label}</label>
+  <div class="mb-3">
+    <label class="form-label" for="invoice_city">{form.invoice_city.label}</label>
     <input id="invoice_city" type="text" class="form-control" bind:value={form.invoice_city.value}>
   </div>
-  <div class="form-group">
-    <label for="invoice_country">{form.invoice_country.label}</label>
-    <select id="invoice_country" class="form-control" bind:value={form.invoice_country.value}>
+  <div class="mb-3">
+    <label class="form-label" for="invoice_country">{form.invoice_country.label}</label>
+    <select id="invoice_country" class="form-select" bind:value={form.invoice_country.value}>
       {#each countries as country (country[0])}
         <option value={country[0].toUpperCase()}>
           {country[1]}
